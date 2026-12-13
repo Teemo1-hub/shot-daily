@@ -146,7 +146,7 @@ License-Reference: /usr/share/common-licenses/GPL-3
 <section id="setup" class="card setup" aria-labelledby="setupHeading">
  <h2 id="setupHeading">جهّز شوت على موبايلك</h2>
  <p>اختار ملف الإعداد اللي وصلك. ده بيضيف المنيو والريسبي والجرد مرة واحدة، من غير ما يبعت حاجة على النت.</p>
- <div class="setupflow"><input id="setupFile" type="file" accept=".json,application/json" hidden><button id="pickSetup" type="button" class="primary">اختار ملف الإعداد</button><div id="setupMessage" class="message" role="status"></div></div>
+ <div class="setupflow"><input id="setupFile" type="file" hidden><button id="pickSetup" type="button" class="primary">اختار ملف الإعداد</button><div id="setupMessage" class="message" role="status"></div></div>
 </section>
 <div id="workspace" hidden>
 <nav class="tabs" aria-label="أقسام التطبيق">
@@ -215,7 +215,7 @@ $('setupFile').addEventListener('change',async(e)=>{
   const file=JSON.parse(await f.text());if(!validSetup(file))throw new Error('format');
   try{const prev=localStorage.getItem(setupKey);if(prev&&validSetup(JSON.parse(prev))){location.reload();return;}localStorage.setItem(setupKey,JSON.stringify(file));}catch{throw new Error('storage');}
   location.reload();
- }catch(err){setupMsg(err.message==='storage'?'مش قادر أخزن على الجهاز. افتح شوت في Chrome العادي، مش التصفح الخفي.':'الملف مش ملف إعداد شوت. اختار Shot_Setup.json.',true);b.disabled=false;}
+ }catch(err){setupMsg(err.message==='storage'?'مش قادر أخزن على الجهاز. افتح شوت في Chrome العادي، مش التصفح الخفي.':'الملف مش ملف إعداد شوت. اختار ملف Shot_Setup.',true);b.disabled=false;}
 });
 function start(data){
 $('setup').hidden=true;$('dateWrap').hidden=false;$('workspace').hidden=false;$('footer').hidden=false;$('day').disabled=false;
