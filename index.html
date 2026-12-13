@@ -123,7 +123,7 @@ License-Reference: /usr/share/common-licenses/GPL-3
 -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'self' https://script.google.com https://script.googleusercontent.com; worker-src 'self'; manifest-src 'self'; style-src 'unsafe-inline'; font-src data:; img-src data: 'self'; form-action 'none'; base-uri 'none'; connect-src https://script.google.com https://script.googleusercontent.com">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'self'; worker-src 'self'; manifest-src 'self'; style-src 'unsafe-inline'; font-src data:; img-src data: 'self'; form-action 'none'; base-uri 'none'; connect-src https://script.google.com https://script.googleusercontent.com">
 <meta name="theme-color" content="#f8f6fa">
 <title>يوميات شوت</title>
 <link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./apple-touch-icon.png"><link rel="icon" href="./icon-192.png" sizes="192x192">
@@ -213,18 +213,16 @@ async function pushDay(date,rec){
  }catch(e){return 'offline';}
  return await confirmDay(date);
 }
-function confirmDay(date){
- return new Promise(res=>{
-  const cfg=syncCfg();if(!cfg)return res('nosync');
-  const cb='shotSync'+Date.now()+Math.floor(Math.random()*1000),s=document.createElement('script');
-  let t=null;
-  const done=v=>{if(t)clearTimeout(t);try{delete window[cb];}catch{}if(s.parentNode)s.parentNode.removeChild(s);res(v);};
-  t=setTimeout(()=>done('unknown'),15000);
-  window[cb]=r=>done(r&&r.exists?'ok':'unknown');
-  s.onerror=()=>done('unknown');
-  s.src=cfg.url+'?check='+encodeURIComponent(date)+'&callback='+cb;
-  document.head.appendChild(s);
- });
+async function confirmDay(date){
+ const cfg=syncCfg();if(!cfg)return 'nosync';
+ const ctl=typeof AbortController!=='undefined'?new AbortController():null;
+ const t=ctl?setTimeout(()=>ctl.abort(),12000):null;
+ try{
+  const r=await fetch(cfg.url+'?check='+encodeURIComponent(date),{cache:'no-store',signal:ctl?ctl.signal:undefined});
+  const j=await r.json();
+  return j&&j.exists?'ok':'unknown';
+ }catch(e){return 'unknown';}
+ finally{if(t)clearTimeout(t);}
 }
 
 let installEvent=null;
