@@ -123,7 +123,7 @@ License-Reference: /usr/share/common-licenses/GPL-3
 -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'self'; worker-src 'self'; manifest-src 'self'; style-src 'unsafe-inline'; font-src data:; img-src data: 'self'; form-action 'none'; base-uri 'none'; connect-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'self' https://script.google.com https://script.googleusercontent.com; worker-src 'self'; manifest-src 'self'; style-src 'unsafe-inline'; font-src data:; img-src data: 'self'; form-action 'none'; base-uri 'none'; connect-src https://script.google.com https://script.googleusercontent.com">
 <meta name="theme-color" content="#f8f6fa">
 <title>يوميات شوت</title>
 <link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./apple-touch-icon.png"><link rel="icon" href="./icon-192.png" sizes="192x192">
@@ -142,7 +142,7 @@ License-Reference: /usr/share/common-licenses/GPL-3
  <div class="identity"><b class="mark" dir="ltr" aria-label="SHOT">SHOT</b><div><h1>يوميات شوت</h1><small>تقفيلة المبيعات والمصاريف</small></div></div>
  <div class="dateWrap" id="dateWrap" hidden><label class="sr" for="day">تاريخ التقفيلة</label><input id="day" class="date" type="date"><span class="dateText" aria-hidden="true"><span class="icon" data-icon="calendar"></span><span id="dateView"></span></span></div>
 </header>
-<p class="privacy" id="privacy"><i></i><span id="offlineState">مش متصلة بالشيت</span><button id="install" type="button" class="secondary install" hidden>ثبّت شوت</button></p>
+<p class="privacy" id="privacy"><i></i><span id="offlineState">مش متصلة بالشيت</span><button id="install" type="button" class="secondary install" hidden>ثبّت شوت</button><button id="linkSheet" type="button" class="secondary install" hidden>ربط الشيت</button></p>
 <section id="setup" class="card setup" aria-labelledby="setupHeading">
  <h2 id="setupHeading">جهّز شوت على موبايلك</h2>
  <p>اختار ملف الإعداد اللي وصلك. ده بيضيف المنيو والريسبي والجرد مرة واحدة، من غير ما يبعت حاجة على النت.</p>
@@ -187,6 +187,46 @@ License-Reference: /usr/share/common-licenses/GPL-3
 <script>
 'use strict';
 const $=id=>document.getElementById(id), setupKey='shot-daily:setup:v1';
+const syncKey='shot-daily:sync:v1';
+function syncCfg(){try{const c=JSON.parse(localStorage.getItem(syncKey)||'null');return c&&c.url&&c.token?c:null;}catch{return null;}}
+function syncSave(text){
+ const raw=String(text||'').trim();if(!raw){try{localStorage.removeItem(syncKey);}catch{}return true;}
+ const parts=raw.split(/[\s|]+/).filter(Boolean);
+ if(parts.length<2)return false;
+ if(!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(parts[0]))return false;
+ try{localStorage.setItem(syncKey,JSON.stringify({url:parts[0],token:parts[1]}));}catch{return false;}
+ return true;
+}
+function syncState(){
+ const el=$('offlineState');if(!el)return;
+ el.textContent=syncCfg()?'الشيت مربوط · بينزل لوحده':'مش متصلة بالشيت';
+}
+async function pushDay(date,rec){
+ const cfg=syncCfg();if(!cfg)return 'nosync';
+ if(!navigator.onLine)return 'offline';
+ const payload={token:cfg.token,date:date,
+  sales:(rec.sales||[]).map(r=>{const it=(typeof data!=='undefined'&&data.menu&&data.menu[r.id])||null;return {item:(it&&it.name)||'',qty:r.qty,unit:r.unit};}),
+  expenses:(rec.expenses||[]).map(r=>({item:r.name,amount:r.amount,category:r.category||''}))};
+ try{
+  const body=new URLSearchParams({payload:JSON.stringify(payload)});
+  await fetch(cfg.url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body});
+ }catch(e){return 'offline';}
+ return await confirmDay(date);
+}
+function confirmDay(date){
+ return new Promise(res=>{
+  const cfg=syncCfg();if(!cfg)return res('nosync');
+  const cb='shotSync'+Date.now()+Math.floor(Math.random()*1000),s=document.createElement('script');
+  let t=null;
+  const done=v=>{if(t)clearTimeout(t);try{delete window[cb];}catch{}if(s.parentNode)s.parentNode.removeChild(s);res(v);};
+  t=setTimeout(()=>done('unknown'),15000);
+  window[cb]=r=>done(r&&r.exists?'ok':'unknown');
+  s.onerror=()=>done('unknown');
+  s.src=cfg.url+'?check='+encodeURIComponent(date)+'&callback='+cb;
+  document.head.appendChild(s);
+ });
+}
+
 let installEvent=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvent=e;$('install').hidden=false;});
 addEventListener('appinstalled',()=>{$('install').hidden=true;installEvent=null;});
@@ -213,11 +253,11 @@ $('setupFile').addEventListener('change',async(e)=>{
  try{
   if(f.size>700000)throw new Error('format');
   const file=JSON.parse(await f.text());if(!validSetup(file))throw new Error('format');
-  try{const prev=localStorage.getItem(setupKey);if(prev&&validSetup(JSON.parse(prev))){location.reload();return;}localStorage.setItem(setupKey,JSON.stringify(file));}catch{throw new Error('storage');}
+  try{const prev=localStorage.getItem(setupKey);if(prev&&validSetup(JSON.parse(prev))){location.reload();return;}localStorage.setItem(setupKey,JSON.stringify(file));const sy=file.data&&file.data.sync;if(sy&&sy.url&&sy.token){try{localStorage.setItem(syncKey,JSON.stringify({url:sy.url,token:sy.token}));}catch{}}}catch{throw new Error('storage');}
   location.reload();
  }catch(err){setupMsg(err.message==='storage'?'مش قادر أخزن على الجهاز. افتح شوت في Chrome العادي، مش التصفح الخفي.':'الملف مش ملف إعداد شوت. اختار ملف Shot_Setup.',true);b.disabled=false;}
 });
-function start(data){
+function start(data){$('linkSheet').hidden=false;syncState();
 $('setup').hidden=true;$('dateWrap').hidden=false;$('workspace').hidden=false;$('footer').hidden=false;$('day').disabled=false;
 const minDate=new Date(Date.parse(data.latestLedger)+86400000).toISOString().slice(0,10);$('day').min=minDate;
 const today=(()=>{const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo', year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts();return ['year','month','day'].map(t=>p.find(x=>x.type===t).value).join('-')})();
@@ -227,6 +267,18 @@ for(const node of document.querySelectorAll('[data-icon]'))node.innerHTML=`<svg 
 const key='shot-daily:ledger:v1';let storageErr='', raw=null, store={days:{}};
 try{raw=localStorage.getItem(key);if(raw){const saved=JSON.parse(raw);if(!saved||!saved.days||Array.isArray(saved.days))throw new Error('save');store=saved;}}catch{storageErr='التخزين المحلي مش متاح أو فيه مشكلة. متقفلش الصفحة قبل ما تراجع بياناتك.';}
 let date=today<minDate?minDate:today, activeTab='sale', group=0, dialogMode='', resetAfterClose=null;
+async function flushPending(){
+ const cfg=syncCfg();if(!cfg||!navigator.onLine)return;
+ for(const when of Object.keys(store.days)){
+  const rec=store.days[when];
+  if(!rec||!rec.confirmed||rec.synced)continue;
+  const r=await pushDay(when,rec);
+  if(r==='ok'){rec.synced=true;write();}
+ }
+ syncState();
+}
+window.__shotFlush=flushPending;
+setTimeout(()=>{flushPending();},800);
 $('day').value=date;
 const emptyDay=()=>({sales:[],expenses:[],updated:null,confirmed:null});
 const day=()=>store.days[date]||emptyDay();
@@ -338,12 +390,32 @@ function renderStock(){
  if(!rows.children.length)rows.append(el('p','empty','مفيش بند جرد بالاسم ده.'));
 }
 $('stockSearch').addEventListener('input',renderStock);
-$('save').addEventListener('click',()=>{
+$('save').addEventListener('click',async()=>{
  const d=day();if(d.confirmed||stale||!(d.sales.length||d.expenses.length))return;
- d.confirmed=new Date().toISOString();if(!write())d.confirmed=null;else live('التقفيلة اتحفظت على الجهاز ده.');status();
+ const when=date;
+ d.confirmed=new Date().toISOString();d.synced=false;
+ if(!write()){d.confirmed=null;status();return;}
+ live('التقفيلة اتحفظت على الجهاز ده.');status();
+ const rec=store.days[when];if(!rec)return;
+ const label=$('saveLabel'),prev=label.textContent;label.textContent='بينزل على الشيت...';
+ const r=await pushDay(when,rec);
+ rec.synced=(r==='ok');write();
+ label.textContent=prev;
+ if(r==='ok')live('التقفيلة بقت في الشيت.');
+ else if(r==='nosync')live('التقفيلة اتحفظت على الجهاز. الشيت مش مربوط.');
+ else live('التقفيلة اتحفظت على الجهاز، وهتنزل على الشيت أول ما النت يرجع.');
+ status();syncState();
 });
 renderMenu();renderExpenses();renderStock();renderSummaries();
 }
 if(validSetup(payload))start(payload.data);
+
+$('linkSheet').addEventListener('click',()=>{
+ const cfg=syncCfg();
+ const val=prompt('الصق كود الربط بالشيت (اللينك والمفتاح مع بعض):',cfg?cfg.url+' '+cfg.token:'');
+ if(val===null)return;
+ if(syncSave(val)){live('تم ربط الشيت.');syncState();if(window.__shotFlush)window.__shotFlush();}
+ else live('الكود مش مظبوط. الصقه زي ما وصلك بالظبط.');
+});
 </script>
 </body></html>
