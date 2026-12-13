@@ -290,6 +290,8 @@ async function flushPending(){
  syncState();
 }
 window.__shotFlush=flushPending;
+addEventListener('online',()=>{if(window.__shotFlush)window.__shotFlush();});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&window.__shotFlush)window.__shotFlush();});
 setTimeout(()=>{flushPending();},800);
 $('day').value=date;
 const emptyDay=()=>({sales:[],expenses:[],updated:null,confirmed:null});
@@ -309,7 +311,7 @@ function status(){
  const d=day(), state=$('status');state.className='state';$('save').disabled=stale||!!d.confirmed||!(d.sales.length||d.expenses.length);$('saveLabel').textContent=d.confirmed?'التقفيلة محفوظة':'احفظ تقفيلة اليوم';
  if(stale){state.textContent='البيانات اتغيرت في صفحة تانية. افتح نسخة واحدة وحدّث الصفحة.';state.classList.add('error');}
  else if(storageErr){state.textContent=storageErr;state.classList.add('error');}
- else if(d.confirmed){state.textContent=d.synced?'التقفيلة في الشيت':'اتحفظت على الجهاز ده بس';state.classList.add('ok');}
+ else if(d.confirmed){state.textContent=d.synced?'التقفيلة في الشيت':'التقفيلة على الجهاز · لسه ماوصلتش الشيت';state.classList.add('ok');}
  else if(d.updated){state.textContent='المسودة محفوظة على الجهاز · لسه ماقفلتش اليوم';state.classList.add('ok');}
  else{state.textContent='الحفظ على الجهاز ده بس';}
 }
