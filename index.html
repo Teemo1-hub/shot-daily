@@ -201,6 +201,14 @@ function syncState(){
  const el=$('offlineState');if(!el)return;
  el.textContent=syncCfg()?'الشيت مربوط · بينزل لوحده':'مش متصلة بالشيت';
 }
+(function(){
+ const h=location.hash||'';
+ const m=h.match(/[#&]sync=([^&]+)/);
+ if(!m)return;
+ let v=m[1];
+ try{v=decodeURIComponent(v);}catch(e){}
+ if(syncSave(v)){try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}}
+})();
 async function pushDay(date,rec){
  const cfg=syncCfg();if(!cfg)return 'nosync';
  if(!navigator.onLine)return 'offline';
