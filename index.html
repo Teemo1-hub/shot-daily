@@ -224,19 +224,28 @@ async function pushDay(date,rec){
   const body=new URLSearchParams({payload:JSON.stringify(payload)});
   await fetch(cfg.url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body});
  }catch(e){return 'offline';}
- const c=await confirmDay(date);
- return c==='ok'?'ok':'sent';
+ const expect={sales:payload.sales.reduce((a,r)=>a+r.unit*r.qty,0)/100,expenses:payload.expenses.reduce((a,r)=>a+(r.amount||0),0)/100};
+ return await confirmDay(date,expect);
 }
-async function confirmDay(date){
+async function confirmDay(date,expect){
  const cfg=syncCfg();if(!cfg)return 'nosync';
- const ctl=typeof AbortController!=='undefined'?new AbortController():null;
- const t=ctl?setTimeout(()=>ctl.abort(),12000):null;
- try{
-  const r=await fetch(cfg.url+'?check='+encodeURIComponent(date),{cache:'no-store',signal:ctl?ctl.signal:undefined});
-  const j=await r.json();
-  return j&&j.exists?'ok':'unknown';
- }catch(e){return 'unknown';}
- finally{if(t)clearTimeout(t);}
+ let sawOther=false;
+ for(let k=0;k<3;k++){
+  const ctl=typeof AbortController!=='undefined'?new AbortController():null;
+  const t=ctl?setTimeout(()=>ctl.abort(),10000):null;
+  try{
+   const r=await fetch(cfg.url+'?check='+encodeURIComponent(date),{cache:'no-store',signal:ctl?ctl.signal:undefined});
+   const j=await r.json();
+   if(j&&j.exists){
+    const s2=Math.round((expect.sales||0)*100)/100,e2=Math.round((expect.expenses||0)*100)/100;
+    if(Math.abs((j.sales||0)-s2)<0.01&&Math.abs((j.expenses||0)-e2)<0.01)return 'ok';
+    sawOther=true;
+   }
+  }catch(e){}
+  finally{if(t)clearTimeout(t);}
+  await new Promise(r=>setTimeout(r,2500));
+ }
+ return sawOther?'stale':'unknown';
 }
 
 let installEvent=null;
@@ -285,7 +294,7 @@ async function flushPending(){
   const rec=store.days[when];
   if(!rec||!rec.confirmed||rec.synced)continue;
   const r=await pushDay(when,rec);
-  if(r==='ok'||r==='sent'){rec.synced=true;write();}
+  if(r==='ok'){rec.synced=true;write();}
  }
  syncState();
 }
@@ -293,6 +302,7 @@ window.__shotFlush=flushPending;
 addEventListener('online',()=>{if(window.__shotFlush)window.__shotFlush();});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&window.__shotFlush)window.__shotFlush();});
 setTimeout(()=>{flushPending();},800);
+setInterval(()=>{if(document.visibilityState==='visible')flushPending();},60000);
 $('day').value=date;
 const emptyDay=()=>({sales:[],expenses:[],updated:null,confirmed:null});
 const day=()=>store.days[date]||emptyDay();
@@ -308,7 +318,7 @@ function write(){
 }
 function actualChange(){const d=writable();d.updated=new Date().toISOString();d.confirmed=null;write();renderSummaries();if(activeTab==='expense')renderExpenses();if(activeTab==='stock')renderStock();}
 function status(){
- const d=day(), state=$('status');state.className='state';$('save').disabled=stale||!!d.confirmed||!(d.sales.length||d.expenses.length);$('saveLabel').textContent=d.confirmed?'التقفيلة محفوظة':'احفظ تقفيلة اليوم';
+ const d=day(), state=$('status');state.className='state';$('save').disabled=stale||(!!d.confirmed&&!!d.synced)||!(d.sales.length||d.expenses.length);$('saveLabel').textContent=d.confirmed?(d.synced?'التقفيلة محفوظة':'حاول ترفعها للشيت تاني'):'احفظ تقفيلة اليوم';
  if(stale){state.textContent='البيانات اتغيرت في صفحة تانية. افتح نسخة واحدة وحدّث الصفحة.';state.classList.add('error');}
  else if(storageErr){state.textContent=storageErr;state.classList.add('error');}
  else if(d.confirmed){state.textContent=d.synced?'التقفيلة في الشيت':'التقفيلة على الجهاز · لسه ماوصلتش الشيت';state.classList.add('ok');}
@@ -405,18 +415,20 @@ function renderStock(){
 }
 $('stockSearch').addEventListener('input',renderStock);
 $('save').addEventListener('click',async()=>{
- const d=day();if(d.confirmed||stale||!(d.sales.length||d.expenses.length))return;
+ const d=day();if(stale||!(d.sales.length||d.expenses.length))return;
  const when=date;
- d.confirmed=new Date().toISOString();d.synced=false;
- if(!write()){d.confirmed=null;status();return;}
+ const retry=!!d.confirmed&&!d.synced;
+ if(!retry){d.confirmed=new Date().toISOString();d.synced=false;
+  if(!write()){d.confirmed=null;status();return;}}
  live('التقفيلة اتحفظت على الجهاز ده.');status();
  const rec=store.days[when];if(!rec)return;
  const label=$('saveLabel'),prev=label.textContent;label.textContent='بينزل على الشيت...';
  const r=await pushDay(when,rec);
- rec.synced=(r==='ok'||r==='sent');write();
+ rec.synced=(r==='ok');write();
  label.textContent=prev;
  if(r==='ok')live('التقفيلة بقت في الشيت.');
- else if(r==='sent')live('التقفيلة اتبعتت للشيت.');
+ else if(r==='stale')live('الشيت فيها نسخة قديمة من اليوم. بنعيد المحاولة.');
+ else if(r==='unconfirmed')live('الشيت لسه ماوصلتهاش. بنعيد المحاولة.');
  else if(r==='nosync')live('التقفيلة اتحفظت على الجهاز. الشيت مش مربوط.');
  else live('التقفيلة اتحفظت على الجهاز، وهتنزل على الشيت أول ما النت يرجع.');
  status();syncState();
