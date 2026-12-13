@@ -205,7 +205,7 @@ async function pushDay(date,rec){
  const cfg=syncCfg();if(!cfg)return 'nosync';
  if(!navigator.onLine)return 'offline';
  const payload={token:cfg.token,date:date,
-  sales:(rec.sales||[]).map(r=>{const it=(typeof data!=='undefined'&&data.menu&&data.menu[r.id])||null;return {item:(it&&it.name)||'',qty:r.qty,unit:r.unit};}),
+  sales:(rec.sales||[]).map(r=>{const it=(window.__shotMenu||[])[r.id]||null;return {item:(it&&it.name)||String(r.label||''),qty:r.qty,unit:r.unit};}),
   expenses:(rec.expenses||[]).map(r=>({item:r.name,amount:r.amount,category:r.category||''}))};
  try{
   const body=new URLSearchParams({payload:JSON.stringify(payload)});
@@ -255,7 +255,7 @@ $('setupFile').addEventListener('change',async(e)=>{
   location.reload();
  }catch(err){setupMsg(err.message==='storage'?'مش قادر أخزن على الجهاز. افتح شوت في Chrome العادي، مش التصفح الخفي.':'الملف مش ملف إعداد شوت. اختار ملف Shot_Setup.',true);b.disabled=false;}
 });
-function start(data){$('linkSheet').hidden=false;syncState();
+function start(data){window.__shotMenu=data.menu||[];$('linkSheet').hidden=false;syncState();
 $('setup').hidden=true;$('dateWrap').hidden=false;$('workspace').hidden=false;$('footer').hidden=false;$('day').disabled=false;
 const minDate=new Date(Date.parse(data.latestLedger)+86400000).toISOString().slice(0,10);$('day').min=minDate;
 const today=(()=>{const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo', year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts();return ['year','month','day'].map(t=>p.find(x=>x.type===t).value).join('-')})();
