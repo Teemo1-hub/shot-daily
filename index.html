@@ -224,7 +224,8 @@ async function pushDay(date,rec){
   const body=new URLSearchParams({payload:JSON.stringify(payload)});
   await fetch(cfg.url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body});
  }catch(e){return 'offline';}
- return await confirmDay(date);
+ const c=await confirmDay(date);
+ return c==='ok'?'ok':'sent';
 }
 async function confirmDay(date){
  const cfg=syncCfg();if(!cfg)return 'nosync';
@@ -284,7 +285,7 @@ async function flushPending(){
   const rec=store.days[when];
   if(!rec||!rec.confirmed||rec.synced)continue;
   const r=await pushDay(when,rec);
-  if(r==='ok'){rec.synced=true;write();}
+  if(r==='ok'||r==='sent'){rec.synced=true;write();}
  }
  syncState();
 }
@@ -308,7 +309,7 @@ function status(){
  const d=day(), state=$('status');state.className='state';$('save').disabled=stale||!!d.confirmed||!(d.sales.length||d.expenses.length);$('saveLabel').textContent=d.confirmed?'التقفيلة محفوظة':'احفظ تقفيلة اليوم';
  if(stale){state.textContent='البيانات اتغيرت في صفحة تانية. افتح نسخة واحدة وحدّث الصفحة.';state.classList.add('error');}
  else if(storageErr){state.textContent=storageErr;state.classList.add('error');}
- else if(d.confirmed){state.textContent='اتحفظت على الجهاز ده بس';state.classList.add('ok');}
+ else if(d.confirmed){state.textContent=d.synced?'التقفيلة في الشيت':'اتحفظت على الجهاز ده بس';state.classList.add('ok');}
  else if(d.updated){state.textContent='المسودة محفوظة على الجهاز · لسه ماقفلتش اليوم';state.classList.add('ok');}
  else{state.textContent='الحفظ على الجهاز ده بس';}
 }
@@ -410,9 +411,10 @@ $('save').addEventListener('click',async()=>{
  const rec=store.days[when];if(!rec)return;
  const label=$('saveLabel'),prev=label.textContent;label.textContent='بينزل على الشيت...';
  const r=await pushDay(when,rec);
- rec.synced=(r==='ok');write();
+ rec.synced=(r==='ok'||r==='sent');write();
  label.textContent=prev;
  if(r==='ok')live('التقفيلة بقت في الشيت.');
+ else if(r==='sent')live('التقفيلة اتبعتت للشيت.');
  else if(r==='nosync')live('التقفيلة اتحفظت على الجهاز. الشيت مش مربوط.');
  else live('التقفيلة اتحفظت على الجهاز، وهتنزل على الشيت أول ما النت يرجع.');
  status();syncState();
