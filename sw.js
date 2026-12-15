@@ -1,6 +1,6 @@
 'use strict';
 const prefix='shot-daily-app-shell-';
-const cacheName=prefix+'v3';
+const cacheName=prefix+'v4';
 const appFiles=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./maskable-192.png','./maskable-512.png','./apple-touch-icon.png'];
 const appUrls=new Set(appFiles.map(path=>new URL(path,self.registration.scope).href));
 self.addEventListener('install',event=>{event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(appFiles.map(url=>new Request(url,{cache:'reload'})))).then(()=>self.skipWaiting()));});
