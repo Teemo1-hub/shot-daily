@@ -1,6 +1,6 @@
 {
   "format": "shot-menu-updates",
-  "version": 2,
+  "version": 3,
   "updated": "2026-12-15",
   "items": [
     {
@@ -44,6 +44,13 @@
         "بيستو",
         "تشيز",
         "pesto"
+      ]
+    },
+    {
+      "name": "كوكيز",
+      "price": 5,
+      "matchAll": [
+        "كوكيز"
       ]
     }
   ]
