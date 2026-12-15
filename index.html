@@ -282,8 +282,7 @@ const menuUpdatesKey='shot-daily:menu-updates:v1';
 const nm=s=>String(s==null?'':s).trim().toLocaleLowerCase().normalize('NFKC').replace(/[أإآٱ]/g,'ا').replace(/ؤ/g,'و').replace(/ى/g,'ي').replace(/[هة]/g,'ه').replace(/[\u064B-\u065Fـ]/g,'');
 function menuUpdates(){try{const j=JSON.parse(localStorage.getItem(menuUpdatesKey)||'null');return j&&typeof j==='object'?j:null;}catch{return null;}}
 function menuUpdatesList(){const j=menuUpdates();return j&&Array.isArray(j.items)?j.items:[];}
-function stockUpdatesList(){const j=menuUpdates();return j&&Array.isArray(j.stock)?j.stock:[];}
-async function refreshMenuUpdates(){try{const r=await fetch('./menu-updates.json',{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j&&Array.isArray(j.items))localStorage.setItem(menuUpdatesKey,JSON.stringify({items:j.items,stock:Array.isArray(j.stock)?j.stock:[]}));}catch(e){}}
+async function refreshMenuUpdates(){try{const r=await fetch('./menu-updates.json',{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j&&Array.isArray(j.items))localStorage.setItem(menuUpdatesKey,JSON.stringify({items:j.items}));}catch(e){}}
 function applyMenuUpdates(data){
  try{
   const ups=menuUpdatesList();if(!ups.length||!data||!Array.isArray(data.menu)||!Array.isArray(data.groups))return data;
@@ -307,24 +306,6 @@ function applyMenuUpdates(data){
     continue;
    }
    data.menu.push({id:data.menu.length,name:u.name,group:group===null?0:group,prices:[[price,'','']],recipe:[],lookup:Array.isArray(u.lookup)?u.lookup.slice(0,20):[]});
-  }
- }catch(e){}
- return data;
-}
-function applyStockUpdates(data){
- try{
-  const ups=stockUpdatesList();if(!ups.length||!data||!Array.isArray(data.stock))return data;
-  for(const u of ups){
-   if(!u||typeof u.name!=='string'||!u.name)continue;
-   const target=nm(u.name);
-   if(data.stock.some(s=>s&&typeof s.name==='string'&&nm(s.name)===target))continue;
-   const item={name:u.name,raw:typeof u.raw==='string'?u.raw:'',unit:typeof u.unit==='string'&&u.unit?u.unit.slice(0,25):'قطعة',val:null};
-   const after=(Array.isArray(u.after)?u.after:[]).map(x=>nm(x)).filter(Boolean);
-   let at=-1;
-   if(after.length)for(let i=data.stock.length-1;i>=0;i--){const s=data.stock[i];if(s&&typeof s.name==='string'&&after.some(t=>nm(s.name).includes(t))){at=i;break;}}
-   if(at<0){data.stock.push(item);continue;}
-   data.stock.splice(at+1,0,item);
-   for(const m of data.menu){if(!m||!Array.isArray(m.recipe))continue;for(const r of m.recipe){if(r&&Number.isSafeInteger(r.i)&&r.i>at)r.i=r.i+1;}}
   }
  }catch(e){}
  return data;
@@ -489,7 +470,7 @@ renderMenu();renderExpenses();renderStock();renderSummaries();
 async function boot(){
  if(!validSetup(payload))return;
  try{await Promise.race([refreshMenuUpdates(),new Promise(r=>setTimeout(r,2000))]);}catch(e){}
- start(applyStockUpdates(applyMenuUpdates(payload.data)));
+ start(applyMenuUpdates(payload.data));
 }
 boot();
 
