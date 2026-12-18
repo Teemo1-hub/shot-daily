@@ -345,6 +345,38 @@ function applyUnitRules(data){
  }catch(e){}
  return data;
 }
+function applyStockFixes(data){
+ try{
+  const j=menuUpdates()||{};
+  const adds=Array.isArray(j.stockAdd)?j.stockAdd:[];
+  const links=Array.isArray(j.stockLinks)?j.stockLinks:[];
+  if(!data||!Array.isArray(data.stock)||!Array.isArray(data.menu))return data;
+  const toks=v=>(Array.isArray(v)?v:[v]).map(x=>nm(x)).filter(Boolean);
+  for(const a of adds){
+   if(!a||typeof a.name!=='string'||!a.name)continue;
+   const t=toks(a.name);if(!t.length)continue;
+   if(data.stock.some(x=>x&&typeof x.name==='string'&&t.every(k=>nm(x.name).includes(k))))continue;
+   data.stock.push({name:a.name,raw:'محتاج جرد',unit:String(a.unit||'جم').slice(0,25),val:null});
+  }
+  for(const l of links){
+   if(!l)continue;
+   const ing=toks(l.ing),stk=toks(l.stock);if(!ing.length||!stk.length)continue;
+   const si=data.stock.findIndex(x=>x&&typeof x.name==='string'&&stk.every(k=>nm(x.name).includes(k)));
+   if(si<0)continue;
+   for(const m of data.menu){
+    if(!m||!Array.isArray(m.recipe))continue;
+    for(const r of m.recipe){
+     if(!r||typeof r.ing!=='string')continue;
+     if(r.i!==undefined)continue;
+     if(!ing.some(t=>nm(r.ing).includes(t)))continue;
+     if(typeof r.q!=='number'&&!Array.isArray(r.q))continue;
+     r.i=si;
+    }
+   }
+  }
+ }catch(e){}
+ return data;
+}
 function start(data){window.__shotMenu=data.menu||[];$('linkSheet').hidden=false;syncState();
 $('setup').hidden=true;$('dateWrap').hidden=false;$('workspace').hidden=false;$('footer').hidden=false;$('day').disabled=false;
 const minDate=new Date(Date.parse(data.latestLedger)+86400000).toISOString().slice(0,10);$('day').min=minDate;
@@ -506,7 +538,7 @@ renderMenu();renderExpenses();renderStock();renderSummaries();
 async function boot(){
  if(!validSetup(payload))return;
  try{await Promise.race([refreshMenuUpdates(),new Promise(r=>setTimeout(r,2000))]);}catch(e){}
- start(applyUnitRules(applyMenuUpdates(payload.data)));
+ start(applyUnitRules(applyStockFixes(applyMenuUpdates(payload.data))));
 }
 boot();
 
