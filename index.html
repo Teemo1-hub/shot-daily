@@ -521,10 +521,26 @@ function inventoryState(){
  }}return {amounts,unknown,problems};
 }
 const stockNumber=(n,u)=>{if(Math.abs(n)>=1000&&['جم','مل'].includes(u))return number(n/1000)+' '+(u==='جم'?'كيلو':'لتر');return number(n)+' '+u;};
+function marketFor(name){
+ try{
+  const list=(menuUpdates()||{}).marketPrices;
+  if(!Array.isArray(list)||!list.length)return null;
+  const n=nm(name);
+  for(const r of list){
+   if(!r||!Array.isArray(r.item))continue;
+   const t=r.item.map(x=>nm(x)).filter(Boolean);
+   if(!t.length||!t.every(x=>n.includes(x)))continue;
+   const p=Number(r.price);
+   if(!(p>0))continue;
+   return {price:p,unit:String(r.unit||'كيلو'),source:String(r.source||''),date:String(r.date||'')};
+  }
+ }catch(e){}
+ return null;
+}
 function renderStock(){
  const {amounts,unknown,problems}=inventoryState();$('stockTouched').textContent=number(amounts.size);$('stockNeeds').textContent=number(new Set([...problems.keys()].map(x=>x.split('|')[0])).size);$('stockIssues').hidden=!problems.size;$('issueRows').replaceChildren(...[...problems.values()].map(t=>el('li','',t)));
  const rows=$('stockRows'), term=norm($('stockSearch').value);rows.replaceChildren();
- data.stock.forEach((s,i)=>{if(term&&!norm(s.name).includes(term))return;const row=el('div','row'),l=el('div','labeltext'),use=amounts.get(i),v=s.val===null||!use?null:s.val-use;l.append(el('strong','',s.name));const note=[use?'اتخصم '+stockNumber(use,s.unit):(!calcLinks.has(i)?'مفيش خصم مربوط':'مفيش خصم مسجل'),unknown.has(i)?'خصم ناقص':null].filter(Boolean).join(' · ');l.append(el('small','',note));const bal=el('bdi','value raw'+(v!==null&&v<0?' negative':''),v===null?s.raw:stockNumber(v,s.unit));row.append(l,bal);rows.append(row);});
+ data.stock.forEach((s,i)=>{if(term&&!norm(s.name).includes(term))return;const row=el('div','row'),l=el('div','labeltext'),use=amounts.get(i),v=s.val===null||!use?null:s.val-use;l.append(el('strong','',s.name));const note=[use?'اتخصم '+stockNumber(use,s.unit):(!calcLinks.has(i)?'مفيش خصم مربوط':'مفيش خصم مسجل'),unknown.has(i)?'خصم ناقص':null].filter(Boolean).join(' · ');l.append(el('small','',note));const mk=marketFor(s.name);if(mk)l.append(el('small','',['سعر سوق تقديري '+number(mk.price)+' ج/'+mk.unit,mk.source,mk.date?'('+mk.date+')':''].filter(Boolean).join(' · ')+' — مش سعر شراء'));const bal=el('bdi','value raw'+(v!==null&&v<0?' negative':''),v===null?s.raw:stockNumber(v,s.unit));row.append(l,bal);rows.append(row);});
  if(!rows.children.length)rows.append(el('p','empty','مفيش بند جرد بالاسم ده.'));
 }
 $('stockSearch').addEventListener('input',renderStock);

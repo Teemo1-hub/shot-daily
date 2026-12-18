@@ -1,6 +1,6 @@
 {
   "format": "shot-menu-updates",
-  "version": 5,
+  "version": 6,
   "updated": "2026-12-18",
   "items": [
     {
@@ -290,6 +290,26 @@
       "stock": [
         "عصير تفاح جهينة"
       ]
+    }
+  ],
+  "marketPrices": [
+    {
+      "item": [
+        "كيري"
+      ],
+      "price": 126,
+      "unit": "كيلو",
+      "source": "خير زمان",
+      "date": "2026-12-16"
+    },
+    {
+      "item": [
+        "رومي"
+      ],
+      "price": 340,
+      "unit": "كيلو",
+      "source": "متوسط السوق",
+      "date": "2026-12-13"
     }
   ]
 }
