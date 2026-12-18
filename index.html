@@ -167,7 +167,7 @@ License-Reference: /usr/share/common-licenses/GPL-3
 <section id="setup" class="card setup" aria-labelledby="setupHeading">
  <h2 id="setupHeading">جهّز شوت على موبايلك</h2>
  <p>اختار ملف الإعداد اللي وصلك. ده بيضيف المنيو والريسبي والجرد مرة واحدة، من غير ما يبعت حاجة على النت.</p>
- <div class="setupflow"><input id="setupFile" type="file" hidden><button id="pickSetup" type="button" class="primary">اختار ملف الإعداد</button><div id="setupMessage" class="message" role="status"></div></div>
+ <div class="setupflow"><input id="setupFile" type="file" hidden><button id="pickSetup" type="button" class="primary">اختار ملف الإعداد</button><button id="fetchSetup" type="button" class="secondary">نزّل الإعداد من اللينك</button><div id="setupMessage" class="message" role="status"></div></div>
 </section>
 <div id="workspace" hidden>
 <nav class="tabs" aria-label="أقسام التطبيق">
@@ -361,6 +361,27 @@ $('setupFile').addEventListener('change',async(e)=>{
    :m==='size'?'الملف '+fileName+' أكبر من اللازم (أكبر من 700 كيلو). اختار ملف الإعداد الصح.'
    :m==='json'?'مقدرتش أقرا الملف '+fileName+' كملف إعداد — جواه مش بيانات شوت. اختار ملف الإعداد الصح.'
    :'الملف '+fileName+' اتقرا، بس مش ملف إعداد شوت. اختار ملف الإعداد الصح.',true);
+  b.disabled=false;
+ }
+});
+const setupUrl='https://teemo1-hub.github.io/shot-daily/s/7c64ffea5b0819460b9c615a.bin';
+$('fetchSetup').addEventListener('click',async()=>{
+ const b=$('fetchSetup');b.disabled=true;
+ setupMsg('بجيب الإعداد …');
+ try{
+  const r=await fetch(setupUrl,{cache:'no-store'});
+  if(!r.ok)throw new Error('net');
+  let text=await r.text();
+  text=String(text||'').replace(/^﻿/,'').trim();
+  let file=null;
+  try{file=JSON.parse(text);}catch(e1){const a=text.indexOf('{'),z=text.lastIndexOf('}');if(a>=0&&z>a){try{file=JSON.parse(text.slice(a,z+1));}catch(e2){file=null;}}}
+  if(file===null||!validSetup(file))throw new Error('format');
+  const sy=file.data&&file.data.sync;
+  localStorage.setItem(setupKey,JSON.stringify(file));
+  if(sy&&sy.url&&sy.token){try{localStorage.setItem(syncKey,JSON.stringify({url:sy.url,token:sy.token}));}catch{}}
+  location.reload();
+ }catch(err){
+  setupMsg('مقدرتش أجيب الإعداد من النت. استخدم «اختار ملف الإعداد» من الملف اللي وصلك.',true);
   b.disabled=false;
  }
 });
@@ -1287,11 +1308,13 @@ function renderReminder(state){
   if(inp)inp.disabled=true;
   return;
  }
- let t='17:15',on=false;
- try{const r=String(native.reminder()||'').split('|');t=r[0]||'17:15';on=r[1]==='1';}catch(e){}
+ let t='17:15',on=false,perm=true;
+ try{const r=String(native.reminder()||'').split('|');t=r[0]||'17:15';on=r[1]==='1';perm=r[2]!=='0';}catch(e){}
  if(inp&&!inp.dataset.touched)inp.value=t;
  if(btn)btn.textContent=on?'اقفل التنبيه':'شغّل التنبيه';
- note.textContent=on?('التنبيه شغال كل يوم الساعة '+t+'.'):'التنبيه مقفول.';
+ if(!on){note.textContent='التنبيه مقفول.';}
+ else if(!perm){note.textContent='التنبيه متظبط على '+t+'، بس الإشعارات مقفولة للموبايل. افتح إعدادات الموبايل واسمح بإشعارات شوت، أو اقفله وشغّله تاني عشان يسألك.';}
+ else{note.textContent='التنبيه شغال كل يوم الساعة '+t+'.';}
  if(btn)btn.dataset.on=on?'1':'0';
 }
 function wireReminder(){
