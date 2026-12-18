@@ -312,6 +312,39 @@ function applyMenuUpdates(data){
  }catch(e){}
  return data;
 }
+function applyUnitRules(data){
+ try{
+  const rules=(menuUpdates()||{}).unitRules;
+  if(!Array.isArray(rules)||!rules.length)return data;
+  if(!data||!Array.isArray(data.menu)||!Array.isArray(data.stock))return data;
+  const toks=v=>(Array.isArray(v)?v:[v]).map(x=>nm(x)).filter(Boolean);
+  const isGrams=u=>{const s=nm(u);return s==='جم'||s==='جرام'||s==='جرامات'||s==='g';};
+  for(const rule of rules){
+   if(!rule)continue;
+   const ing=toks(rule.ing),stk=toks(rule.stock),words=toks(rule.unitWords);
+   const per=Number(rule.grams);
+   if(!ing.length||!stk.length||!(per>0))continue;
+   const si=data.stock.findIndex(x=>x&&typeof x.name==='string'&&stk.every(t=>nm(x.name).includes(t)));
+   if(si<0)continue;
+   if(!isGrams(data.stock[si].unit))continue;
+   for(const m of data.menu){
+    if(!m||!Array.isArray(m.recipe))continue;
+    for(const r of m.recipe){
+     if(!r||typeof r.ing!=='string')continue;
+     if(!ing.every(t=>nm(r.ing).includes(t)))continue;
+     if(typeof r.q==='number'||Array.isArray(r.q))continue;
+     const raw=String(r.raw||'');
+     if(words.length&&!words.some(w=>nm(raw).includes(w)))continue;
+     const hit=raw.match(/\d+/);
+     const count=hit?Number(hit[0]):1;
+     if(!(count>0))continue;
+     r.q=count*per;r.i=si;delete r.why;
+    }
+   }
+  }
+ }catch(e){}
+ return data;
+}
 function start(data){window.__shotMenu=data.menu||[];$('linkSheet').hidden=false;syncState();
 $('setup').hidden=true;$('dateWrap').hidden=false;$('workspace').hidden=false;$('footer').hidden=false;$('day').disabled=false;
 const minDate=new Date(Date.parse(data.latestLedger)+86400000).toISOString().slice(0,10);$('day').min=minDate;
@@ -464,6 +497,7 @@ $('save').addEventListener('click',async()=>{
  else if(r==='stale')live('الشيت فيها نسخة قديمة من اليوم. بنعيد المحاولة.');
  else if(r==='unconfirmed')live('الشيت لسه ماوصلتهاش. بنعيد المحاولة.');
  else if(r==='nosync')live('التقفيلة اتحفظت على الجهاز. الشيت مش مربوط.');
+ else if(r==='unknown')live('الشيت ما أكّدش الاستلام. جرّب «حاول ترفعها للشيت تاني» بعد شوية.');
  else live('التقفيلة اتحفظت على الجهاز، وهتنزل على الشيت أول ما النت يرجع.');
  status();syncState();
 });
@@ -472,7 +506,7 @@ renderMenu();renderExpenses();renderStock();renderSummaries();
 async function boot(){
  if(!validSetup(payload))return;
  try{await Promise.race([refreshMenuUpdates(),new Promise(r=>setTimeout(r,2000))]);}catch(e){}
- start(applyMenuUpdates(payload.data));
+ start(applyUnitRules(applyMenuUpdates(payload.data)));
 }
 boot();
 
