@@ -352,6 +352,13 @@ function applyStockFixes(data){
   const links=Array.isArray(j.stockLinks)?j.stockLinks:[];
   if(!data||!Array.isArray(data.stock)||!Array.isArray(data.menu))return data;
   const toks=v=>(Array.isArray(v)?v:[v]).map(x=>nm(x)).filter(Boolean);
+  const unitOf=u=>{const x=nm(u);
+   if(x==='جم'||x==='جرام'||x==='جرامات'||x==='g')return 'جم';
+   if(x==='مل'||x==='مليلتر'||x==='ml')return 'مل';
+   if(x==='لتر'||x==='l')return 'لتر';
+   if(x==='كيلو'||x==='كجم'||x==='kg')return 'كيلو';
+   return x;};
+  const known=['جم','جرام','مل','لتر','كيلو','كجم','فتلة','حبة','علبة','كانز','سكوب','معلقة'];
   for(const a of adds){
    if(!a||typeof a.name!=='string'||!a.name)continue;
    const t=toks(a.name);if(!t.length)continue;
@@ -363,14 +370,22 @@ function applyStockFixes(data){
    const ing=toks(l.ing),stk=toks(l.stock);if(!ing.length||!stk.length)continue;
    const si=data.stock.findIndex(x=>x&&typeof x.name==='string'&&stk.every(k=>nm(x.name).includes(k)));
    if(si<0)continue;
+   const su=unitOf(data.stock[si].unit);
    for(const m of data.menu){
     if(!m||!Array.isArray(m.recipe))continue;
     for(const r of m.recipe){
      if(!r||typeof r.ing!=='string')continue;
      if(r.i!==undefined)continue;
      if(!ing.some(t=>nm(r.ing).includes(t)))continue;
-     if(typeof r.q!=='number'&&!Array.isArray(r.q))continue;
-     r.i=si;
+     let q=typeof r.q==='number'?r.q:null;
+     if(q===null){
+      const raw=String(r.raw||''),rn=nm(raw),hit=raw.match(/\d+(?:\.\d+)?/);
+      const other=known.map(unitOf).filter(x=>x!==su).find(x=>rn.includes(x));
+      if(other&&!rn.includes(su))continue;
+      q=hit?Number(hit[0]):1;
+     }
+     if(!(q>=0)||!isFinite(q))continue;
+     r.q=q;r.i=si;delete r.why;
     }
    }
   }
