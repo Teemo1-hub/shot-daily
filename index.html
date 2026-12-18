@@ -392,6 +392,53 @@ function applyStockFixes(data){
  }catch(e){}
  return data;
 }
+function parseQtyText(t){
+ const s=String(t==null?'':t).trim();if(!s)return null;
+ const x=nm(s),m=x.match(/(\d+(?:\.\d+)?)/),n=m?Number(m[1]):null;
+ if(x.includes('ربع'))return {q:(n||1)*250,u:'جم'};
+ if(x.includes('نص'))return {q:(n||1)*500,u:'جم'};
+ if(x.includes('كيلو')||x.includes('كجم'))return {q:(n||1)*1000,u:'جم'};
+ if(x.includes('جرام')||x.includes('جم'))return {q:n==null?1:n,u:'جم'};
+ if(x.includes('لتر'))return {q:(n||1)*1000,u:'مل'};
+ if(x.includes('مل'))return {q:n==null?1:n,u:'مل'};
+ if(n!=null)return {q:n,u:'عدد'};
+ return null;
+}
+function toStockUnit(q,u,su){
+ const a=nm(u),b=nm(su);
+ const g=x=>(x==='جم'||x==='جرام'||x==='g')?'جم':(x==='مل'||x==='ml')?'مل':(x==='لتر'||x==='l')?'لتر':(x==='كيلو'||x==='كجم'||x==='kg')?'كيلو':x;
+ const A=g(a),B=g(b);
+ if(A===B)return q;
+ if(A==='كيلو'&&B==='جم')return q*1000;
+ if(A==='جم'&&B==='كيلو')return q/1000;
+ if(A==='لتر'&&B==='مل')return q*1000;
+ if(A==='مل'&&B==='لتر')return q/1000;
+ if(A==='عدد'&&['حبه','قطعه','علبه','فتله','كيس','سكوب'].includes(B))return q;
+ return null;
+}
+async function applySheetPurchases(data){
+ try{
+  const cfg=syncCfg();if(!cfg)return;
+  const j0=menuUpdates()||{};const url=j0.materialsUrl;if(!url)return;
+  const from=String(j0.purchasesFrom||'2026-12-01');
+  const r=await fetch(url+'?token='+encodeURIComponent(cfg.token),{cache:'no-store'});
+  if(!r.ok)return;
+  const j=await r.json();if(!j||!j.ok||!Array.isArray(j.rows))return;
+  const SKIP=['سلف','زينه','مناديل','منديل','شاليمو','معالق','اكياس','فانيليا'];
+  for(const row of j.rows){
+   const date=String(row[0]||'');if(!date||date<from)continue;
+   const item=String(row[1]||'');const n=nm(item);
+   if(!n||SKIP.some(k=>n.includes(k)))continue;
+   const p=parseQtyText(row[4])||parseQtyText(row[2]);if(!p)continue;
+   let best=-1,bl=0;
+   data.stock.forEach((s,i)=>{if(!s||typeof s.name!=='string')return;const t=nm(s.name);if(t&&n.includes(t)&&t.length>bl){best=i;bl=t.length;}});
+   if(best<0)continue;
+   const st=data.stock[best];const add=toStockUnit(p.q,p.u,st.unit);
+   if(add==null||st.val==null)continue;
+   st.val=Math.round((st.val+add)*1000)/1000;
+  }
+ }catch(e){}
+}
 function start(data){window.__shotMenu=data.menu||[];$('linkSheet').hidden=false;syncState();
 $('setup').hidden=true;$('dateWrap').hidden=false;$('workspace').hidden=false;$('footer').hidden=false;$('day').disabled=false;
 const minDate=new Date(Date.parse(data.latestLedger)+86400000).toISOString().slice(0,10);$('day').min=minDate;
@@ -569,7 +616,9 @@ renderMenu();renderExpenses();renderStock();renderSummaries();
 async function boot(){
  if(!validSetup(payload))return;
  try{await Promise.race([refreshMenuUpdates(),new Promise(r=>setTimeout(r,2000))]);}catch(e){}
- start(applyUnitRules(applyStockFixes(applyMenuUpdates(payload.data))));
+  const data=applyUnitRules(applyStockFixes(applyMenuUpdates(payload.data)));
+ try{await Promise.race([applySheetPurchases(data),new Promise(r=>setTimeout(r,5000))]);}catch(e){}
+ start(data);
 }
 boot();
 

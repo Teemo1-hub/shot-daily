@@ -1,6 +1,6 @@
 {
   "format": "shot-menu-updates",
-  "version": 6,
+  "version": 7,
   "updated": "2026-12-18",
   "items": [
     {
@@ -311,5 +311,7 @@
       "source": "متوسط السوق",
       "date": "2026-12-13"
     }
-  ]
+  ],
+  "materialsUrl": "https://script.google.com/macros/s/AKfycbwn2LIOnq1cfqDlwQrWlO7WVBvPLZr4EMR2ayvhBVnENFIzCIJKo_PFHPxlNuOlqJW0vg/exec",
+  "purchasesFrom": "2026-12-01"
 }
