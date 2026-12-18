@@ -282,7 +282,7 @@ const menuUpdatesKey='shot-daily:menu-updates:v1';
 const nm=s=>String(s==null?'':s).trim().toLocaleLowerCase().normalize('NFKC').replace(/[أإآٱ]/g,'ا').replace(/ؤ/g,'و').replace(/ى/g,'ي').replace(/[هة]/g,'ه').replace(/[\u064B-\u065Fـ]/g,'');
 function menuUpdates(){try{const j=JSON.parse(localStorage.getItem(menuUpdatesKey)||'null');return j&&typeof j==='object'?j:null;}catch{return null;}}
 function menuUpdatesList(){const j=menuUpdates();return j&&Array.isArray(j.items)?j.items:[];}
-async function refreshMenuUpdates(){try{const r=await fetch('./menu-updates.json',{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j&&Array.isArray(j.items))localStorage.setItem(menuUpdatesKey,JSON.stringify({items:j.items}));}catch(e){}}
+async function refreshMenuUpdates(){try{const r=await fetch('./menu-updates.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j&&Array.isArray(j.items))localStorage.setItem(menuUpdatesKey,JSON.stringify({items:j.items}));}catch(e){}}
 function applyMenuUpdates(data){
  try{
   const ups=menuUpdatesList();if(!ups.length||!data||!Array.isArray(data.menu)||!Array.isArray(data.groups))return data;
