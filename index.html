@@ -567,6 +567,61 @@ for(const node of document.querySelectorAll('[data-icon]'))node.innerHTML=`<svg 
 const key='shot-daily:ledger:v1';let storageErr='', raw=null, store={days:{}};
 try{raw=localStorage.getItem(key);if(raw){const saved=JSON.parse(raw);if(!saved||!saved.days||Array.isArray(saved.days))throw new Error('save');store=saved;}}catch{storageErr='التخزين المحلي مش متاح أو فيه مشكلة. متقفلش الصفحة قبل ما تراجع بياناتك.';}
 let date=today<minDate?minDate:today, activeTab='sale', group=0, dialogMode='', resetAfterClose=null;
+
+// ---- history: bring the days already in the sheet into this device ----------
+// The app only ever showed days it recorded itself. This pulls the December
+// days that were closed before the app existed and merges them in, once each.
+const menuExtraKey='shot-daily:menu-extra:v1';
+function menuExtras(){try{const a=JSON.parse(localStorage.getItem(menuExtraKey)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
+function rememberExtra(name,price){
+ try{const a=menuExtras();if(a.some(x=>nm(x.name)===nm(name)))return;
+  a.push({name:name,price:Math.max(0,Math.round(Number(price)||0))});
+  localStorage.setItem(menuExtraKey,JSON.stringify(a));}catch(e){}
+}
+function applyMenuExtras(){
+ const have=new Set(data.menu.map(m=>nm(m.name)));
+ for(const x of menuExtras()){
+  if(!x||typeof x.name!=='string'||!x.name)continue;
+  const k=nm(x.name);if(have.has(k))continue;have.add(k);
+  data.menu.push({id:data.menu.length,name:x.name,group:0,prices:[[Math.max(0,Math.round(Number(x.price)||0)),'قائمة','']],recipe:[],lookup:[]});
+ }
+}
+function menuIndexByName(name){
+ const k=nm(name);if(!k)return -1;
+ let i=data.menu.findIndex(m=>m&&typeof m.name==='string'&&nm(m.name)===k);
+ if(i>=0)return i;
+ return data.menu.findIndex(m=>m&&Array.isArray(m.lookup)&&m.lookup.some(x=>nm(x)===k));
+}
+async function importHistory(){
+ const cfg=syncCfg();if(!cfg)return;
+ const u=(menuUpdates()||{}).historyUrl;if(!u)return;
+ let j=null;
+ try{const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;j=await r.json();}catch(e){return;}
+ if(!j||j.format!=='shot-history'||!Array.isArray(j.days))return;
+ let changed=false;
+ for(const d of j.days){
+  if(!d||typeof d.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(d.date))continue;
+  if(store.days[d.date])continue;
+  const rec={sales:[],expenses:[],updated:null,confirmed:d.date,synced:true};
+  for(const s of (Array.isArray(d.sales)?d.sales:[])){
+   const name=String(s&&s.name||''),qty=Number(s&&s.qty);
+   if(!name||!isFinite(qty)||qty<=0)continue;
+   let i=menuIndexByName(name);
+   if(i<0){rememberExtra(name,s.unit);applyMenuExtras();i=menuIndexByName(name);}
+   if(i<0)continue;
+   rec.sales.push({id:i,qty:qty,unit:Math.max(0,Math.round(Number(s.unit)||0)),label:name});
+  }
+  for(const e of (Array.isArray(d.expenses)?d.expenses:[])){
+   const name=String(e&&e.name||''),amount=Number(e&&e.amount);
+   if(!name||!isFinite(amount)||amount<=0)continue;
+   rec.expenses.push({name:name,amount:Math.round(amount),category:String(e&&e.category||'')});
+  }
+  store.days[d.date]=rec;changed=true;
+ }
+ if(!changed)return;
+ write();window.__shotMenu=data.menu;
+ renderMenu();renderExpenses();renderStock();renderSummaries();if(activeTab==='top')renderTop();
+}
 async function flushPending(){
  const cfg=syncCfg();if(!cfg||!navigator.onLine)return;
  for(const when of Object.keys(store.days)){
@@ -826,6 +881,8 @@ $('save').addEventListener('click',async()=>{
  status();syncState();
 });
 renderMenu();renderExpenses();renderStock();renderSummaries();
+applyMenuExtras();
+importHistory();
 }
 async function boot(){
  if(!validSetup(payload))return;
