@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>ربط شوت بالشيت</title>
+<style>
+ :root{--plum:#3d2b52;--pale:#efe9f7;--muted:#6b6478;--teal:#0f766e}
+ *{box-sizing:border-box}
+ body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f8f6fa;color:#221b2e;
+  font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;padding:24px}
+ .card{width:100%;max-width:420px;background:#fff;border:1px solid #e6e1ee;border-radius:18px;padding:22px;text-align:center}
+ h1{font-size:20px;margin:0 0 6px}
+ p{color:var(--muted);font-size:14px;line-height:1.7;margin:0 0 16px}
+ a.btn{display:block;background:var(--plum);color:#fff;text-decoration:none;font-weight:700;font-size:17px;
+  padding:16px;border-radius:14px}
+ a.btn:active{opacity:.9}
+ .hint{margin-top:14px;font-size:13px;color:var(--muted);min-height:20px}
+ .warn{color:#b42318}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>ربط شوت بالشيت</h1>
+  <p>دوس الزرار، شوت هيفتح لوحده والشيت هيبقى مربوط. مش هتكتب أي كود.</p>
+  <a class="btn" id="go" href="#">اربط الشيت في شوت</a>
+  <div class="hint" id="hint"></div>
+</div>
+<script>
+(function(){
+  var q=new URLSearchParams(location.search);
+  var u=q.get('u')||'',k=q.get('k')||'';
+  var go=document.getElementById('go'),hint=document.getElementById('hint');
+  if(!u||!k){hint.className='hint warn';hint.textContent='اللينك ناقص. اطلب لينك جديد.';go.style.display='none';return;}
+  var intent='intent://sync?u='+encodeURIComponent(u)+'&k='+encodeURIComponent(k)
+    +'#Intent;scheme=shot;package=io.github.teemo1hub.shotdaily;end';
+  var httpsSync='https://teemo1-hub.github.io/shot-daily/sync?u='+encodeURIComponent(u)+'&k='+encodeURIComponent(k);
+  go.setAttribute('href',intent);
+  var clicked=false;
+  go.addEventListener('click',function(){
+    clicked=true;
+    hint.className='hint';
+    hint.textContent='بيفتح شوت…';
+    setTimeout(function(){
+      if(document.hidden||document.visibilityState==='hidden')return;
+      hint.className='hint warn';
+      hint.innerHTML='لو شوت مفتحش، اضغط الزرار تاني، أو <a href="'+httpsSync+'">افتحه من هنا</a>.';
+    },2600);
+  });
+})();
+</script>
+</body>
+</html>

@@ -242,19 +242,21 @@ function syncState(){
  el.textContent=cfg?'الشيت مربوط · بينزل لوحده':'مش متصلة بالشيت';
  const link=$('linkSheet');if(link)link.hidden=!!cfg;
 }
-function applyHashSync(){
+function applyLinkSync(){
+ let v=null;
  const m=(location.hash||'').match(/[#&]sync=([^&]+)/);
- if(!m)return false;
- let v=m[1];
+ if(m){v=m[1];}
+ else{try{v=new URLSearchParams(location.search||'').get('sync');}catch(e){v=null;}}
+ if(!v)return false;
  try{v=decodeURIComponent(v);}catch(e){}
  if(!syncSave(v))return false;
- try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}
+ try{history.replaceState(null,'',location.pathname);}catch(e){}
  syncState();
  if(window.__shotFlush)setTimeout(()=>window.__shotFlush(),300);
  return true;
 }
-applyHashSync();
-addEventListener('hashchange',applyHashSync);
+applyLinkSync();
+addEventListener('hashchange',applyLinkSync);
 async function pushDay(date,rec){
  const cfg=syncCfg();if(!cfg)return 'nosync';
  if(!navigator.onLine)return 'offline';
@@ -293,7 +295,7 @@ let installEvent=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvent=e;$('install').hidden=false;});
 addEventListener('appinstalled',()=>{$('install').hidden=true;installEvent=null;});
 $('install').addEventListener('click',async()=>{if(installEvent){const event=installEvent;installEvent=null;$('install').hidden=true;await event.prompt();}});
-if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('offlineState').textContent='جاهز يفتح أوفلاين · مش متصل بالشيت';}).catch(()=>{$('offlineState').textContent='الفتح أوفلاين مش جاهز';});}
+if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{syncState();}).catch(()=>{$('offlineState').textContent='الفتح أوفلاين مش جاهز';});}
 const str=(v,max=200)=>typeof v==='string'&&v.length<=max;
 const integer=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
 const list=(x,max)=>Array.isArray(x)&&x.length<=max;
@@ -312,12 +314,29 @@ function setupMsg(s,bad){$('setupMessage').textContent=s;$('setupMessage').class
 $('pickSetup').addEventListener('click',()=>$('setupFile').click());
 $('setupFile').addEventListener('change',async(e)=>{
  const f=e.target.files[0];e.target.value='';if(!f)return;const b=$('pickSetup');b.disabled=true;
+ const fileName=f.name||'من غير اسم';
+ setupMsg('بقرا '+fileName+' …');
  try{
-  if(f.size>700000)throw new Error('format');
-  const file=JSON.parse(await f.text());if(!validSetup(file))throw new Error('format');
+  if(f.size>700000)throw new Error('size');
+  let text=await f.text();
+  text=String(text||'').replace(/^﻿/,'').trim();
+  let file=null;
+  try{file=JSON.parse(text);}catch(e1){
+   const a=text.indexOf('{'),z=text.lastIndexOf('}');
+   if(a>=0&&z>a){try{file=JSON.parse(text.slice(a,z+1));}catch(e2){file=null;}}
+  }
+  if(file===null)throw new Error('json');
+  if(!validSetup(file))throw new Error('format');
   try{const sy=file.data&&file.data.sync;const saveSync=()=>{if(sy&&sy.url&&sy.token){try{localStorage.setItem(syncKey,JSON.stringify({url:sy.url,token:sy.token}));}catch{}}};const prev=localStorage.getItem(setupKey);if(prev&&validSetup(JSON.parse(prev))){saveSync();location.reload();return;}localStorage.setItem(setupKey,JSON.stringify(file));saveSync();}catch{throw new Error('storage');}
   location.reload();
- }catch(err){setupMsg(err.message==='storage'?'مش قادر أخزن على الجهاز. افتح شوت في Chrome العادي، مش التصفح الخفي.':'الملف مش ملف إعداد شوت. اختار ملف Shot_Setup.',true);b.disabled=false;}
+ }catch(err){
+  const m=err&&err.message;
+  setupMsg(m==='storage'?'مش قادر أخزن على الجهاز. افتح شوت في Chrome العادي، مش التصفح الخفي.'
+   :m==='size'?'الملف '+fileName+' أكبر من اللازم (أكبر من 700 كيلو). اختار ملف الإعداد الصح.'
+   :m==='json'?'مقدرتش أقرا الملف '+fileName+' كملف إعداد — جواه مش بيانات شوت. اختار ملف الإعداد الصح.'
+   :'الملف '+fileName+' اتقرا، بس مش ملف إعداد شوت. اختار ملف الإعداد الصح.',true);
+  b.disabled=false;
+ }
 });
 const menuUpdatesKey='shot-daily:menu-updates:v1';
 const stockMinKey='shot-daily:stock-min:v1';
