@@ -465,6 +465,14 @@ async function applySheetPurchases(data){
    let best=-1,bl=0;
    data.stock.forEach((s,i)=>{if(!s||typeof s.name!=='string')return;const t=nm(s.name);if(t&&n.includes(t)&&t.length>bl){best=i;bl=t.length;}});
    if(best<0){const f=fuzzyStockIndex(data,item);if(f.cands>1)continue;if(f.idx<0)continue;best=f.idx;}
+   const guards=(menuUpdates()||{}).purchaseGuards||[];
+   let blocked=false;
+   for(const g of guards){if(!g)continue;
+    const has=(g.itemHas||[]).map(nm).filter(Boolean);
+    const not=(g.stockNot||[]).map(nm).filter(Boolean);
+    const sn=nm(data.stock[best].name);
+    if(has.length&&has.every(t=>n.includes(t))&&not.some(t=>sn.includes(t))){blocked=true;break;}}
+   if(blocked)continue;
    const st=data.stock[best];const add=toStockUnit(p.q,p.u,st.unit);
    if(add==null||st.val==null)continue;
    st.val=Math.round((st.val+add)*1000)/1000;

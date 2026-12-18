@@ -1,6 +1,6 @@
 {
   "format": "shot-menu-updates",
-  "version": 7,
+  "version": 8,
   "updated": "2026-12-18",
   "items": [
     {
@@ -313,5 +313,16 @@
     }
   ],
   "materialsUrl": "https://script.google.com/macros/s/AKfycbwn2LIOnq1cfqDlwQrWlO7WVBvPLZr4EMR2ayvhBVnENFIzCIJKo_PFHPxlNuOlqJW0vg/exec",
-  "purchasesFrom": "2026-12-01"
+  "purchasesFrom": "2026-12-01",
+  "purchaseGuards": [
+    {
+      "itemHas": [
+        "كرواسون"
+      ],
+      "stockNot": [
+        "رومي"
+      ],
+      "why": "شراء كرواسون ما ينزلش على جبنة رومي"
+    }
+  ]
 }
