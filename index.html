@@ -456,6 +456,8 @@ async function applySheetPurchases(data){
    const date=String(row[0]||'');if(!date||date<from)continue;
    const item=String(row[1]||'');const n=nm(item);
    if(!n||SKIP.some(k=>n.includes(k)))continue;
+   const MEASURE=['ربع','نص','كيلو','كجم','جم','جرام','لتر','مل','علبه','كيس','قطعه','حبه'];
+   const nKey=(()=>{const parts=n.split(/\s+/).filter(Boolean);const kept=parts.filter(t=>!MEASURE.includes(t));return kept.length?kept.join(' '):n;})();
    const note=String(row[5]||'');
    let p=null;
    const nmatch=note.match(/الكمية\s*([0-9]+(?:\.[0-9]+)?)\s*(جم|جرام|مل|لتر|كيلو|قطعة|قطعه|حبة|حبه|فتلة|فتله|علبة|علبه)/);
@@ -471,9 +473,9 @@ async function applySheetPurchases(data){
     const ai=data.stock.findIndex(x=>x&&typeof x.name==='string'&&st.every(t=>nm(x.name).includes(t)));
     if(ai>=0){best=ai;break;}}
    if(best<0){
-   data.stock.forEach((s,i)=>{if(!s||typeof s.name!=='string')return;const t=nm(s.name);if(t&&n.includes(t)&&t.length>bl){best=i;bl=t.length;}});
+   data.stock.forEach((s,i)=>{if(!s||typeof s.name!=='string')return;const t=nm(s.name);if(t&&nKey.includes(t)&&t.length>bl){best=i;bl=t.length;}});
    }
-   if(best<0){const f=fuzzyStockIndex(data,item);if(f.cands>1)continue;if(f.idx<0)continue;best=f.idx;}
+   if(best<0){const f=fuzzyStockIndex(data,nKey);if(f.cands>1)continue;if(f.idx<0)continue;best=f.idx;}
    const guards=(menuUpdates()||{}).purchaseGuards||[];
    let blocked=false;
    for(const g of guards){if(!g)continue;
