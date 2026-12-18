@@ -190,15 +190,18 @@ License-Reference: /usr/share/common-licenses/GPL-3
   <label class="fieldgroup">البند<input class="field" name="name" maxlength="140" autocomplete="off" placeholder="اكتب اسم البند" required></label>
   <label class="fieldgroup">المبلغ بالجنيه<input class="field amount" name="amount" inputmode="decimal" autocomplete="off" placeholder="0.00" required></label>
   <label class="fieldgroup">التصنيف <small>اختياري</small><input class="field" name="category" maxlength="70" list="categories" placeholder="اكتب أو اختار تصنيف"><datalist id="categories"></datalist></label>
+  <div class="two"><label class="fieldgroup">الكمية اللي دخلت المخزن <small>اختياري</small><input class="field amount" name="qty" inputmode="decimal" autocomplete="off" placeholder="0"></label><label class="fieldgroup">الوحدة<input class="field" name="unit" maxlength="25" autocomplete="off" placeholder="جم / كيلو / قطعة"></label></div>
+  <p class="intro">لو ده بند خامة، اكتب الكمية اللي وصلت وهي بتتزود في الجرد لوحدها. الإيجار والكهربا والحاجات اللي مش خامات سيب الكمية فاضية.</p>
   <p class="formerror" id="expenseError" role="alert" hidden></p><button class="secondary" type="submit">＋ أضف المصروف</button>
  </form>
  <div class="sectionhead"><h3>المصاريف المسجلة</h3></div><div id="expenseRows" class="card"></div>
 </section>
 <section id="stock" aria-label="الجرد" hidden>
- <h2>متبقي الجرد</h2>
+ <h2>الجرد</h2>
  <div id="lowStock" class="lowstock" role="status" hidden><strong>خامات تحت الحد الأدنى</strong><ul id="lowStockRows"></ul></div>
- <p class="intro">متبقي الشيت ناقص المبيعات اللي سجلتها هنا لحد التاريخ المختار.</p>
- <div class="notice"><strong>ده تقدير، مش جرد فعلي.</strong> المستهلك في الشيت الأصلي فاضي. المبيعات القديمة مش مخصومة، وأي خصم ناقص أو وحدة مختلفة هتظهر في التنبيهات.</div>
+ <p class="intro">الجرد بيبدأ من آخر عدد انت كتبته، وبينزل لوحده مع كل بيعة حسب الريسبي، وبيرتفع لوحده مع كل خامة بتشتريها أو بتوصل توريد.</p>
+ <button id="stockInBtn" type="button" class="secondary">＋ سجّل خامة دخلت المخزن (توريد)</button>
+ <div class="notice" id="stockNote" hidden></div>
  <div class="stats"><div class="stat"><b id="stockTouched"></b> بند اتخصم منه</div><button id="stockNeedsBtn" type="button" class="stat statbtn" hidden><b id="stockNeeds"></b> صنف مباع فيه خصم ناقص<span class="statmore">اعرف التفاصيل</span></button></div>
  <ul id="issueRows" class="issueList" hidden></ul>
  <div class="search"><span class="icon" data-icon="search"></span><label class="sr" for="stockSearch">ابحث في الجرد</label><input id="stockSearch" type="search" placeholder="ابحث في الجرد" autocomplete="off"></div>
@@ -503,6 +506,20 @@ function fuzzyStockIndex(data,name){
  });
  return {idx:cands.length===1?cands[0]:-1,cands:cands.length};
 }
+const stockCountKey='shot-daily:stock-count:v1', stockInKey='shot-daily:stock-in:v1';
+function stockCounts(){try{const j=JSON.parse(localStorage.getItem(stockCountKey)||'{}');return j&&typeof j==='object'?j:{};}catch(e){return {};}}
+function countOf(name){const c=stockCounts()[nm(name)];return c&&typeof c.q==='number'&&isFinite(c.q)?{q:c.q,from:String(c.from||'')}:{q:null,from:''};}
+function setCount(name,q,from){const m=stockCounts();m[nm(name)]={q:q,from:String(from||'')};try{localStorage.setItem(stockCountKey,JSON.stringify(m));return true;}catch(e){return false;}}
+function stockIns(){try{const j=JSON.parse(localStorage.getItem(stockInKey)||'{}');return j&&typeof j==='object'?j:{};}catch(e){return {};}}
+function addStockIn(name,q,date,ref){
+ if(!(q>0))return false;
+ const m=stockIns(),k=nm(name),list=Array.isArray(m[k])?m[k]:[];
+ if(ref&&list.some(x=>x.ref===ref))return false;
+ list.push({q:q,d:String(date||''),ref:String(ref||'')});
+ m[k]=list;
+ try{localStorage.setItem(stockInKey,JSON.stringify(m));return true;}catch(e){return false;}
+}
+function inSince(name,from){const list=stockIns()[nm(name)]||[];let s=0;for(const x of list){if(!from||x.d>=from)s+=x.q;}return s;}
 async function applySheetPurchases(data){
  try{
   const cfg=syncCfg();if(!cfg)return;
@@ -552,8 +569,8 @@ async function applySheetPurchases(data){
    const st=data.stock[best];const add=toStockUnit(p.q,p.u,st.unit);
    const paid=Number(row[3]);
    if(isFinite(paid)&&paid>0&&add>0&&paid/add<100000)saveCost(st.name,paid/add,date);
-   if(add==null||st.val==null)continue;
-   st.val=Math.round((st.val+add)*1000)/1000;
+   if(add==null||add<=0)continue;
+   addStockIn(st.name,add,date,'sheet:'+date+'|'+n+'|'+add);
   }
  }catch(e){}
 }
@@ -730,7 +747,20 @@ function review(){
 }
 $('review').addEventListener('click',review);
 $('expenseForm').addEventListener('submit',e=>{e.preventDefault();if(stale)return;const f=e.target,name=f.elements.name.value.trim(),amount=cash(f.elements.amount.value),category=f.elements.category.value.trim();if(!name||amount===null||amount<=0){$('expenseError').hidden=false;$('expenseError').textContent='اكتب البند ومبلغ أكبر من صفر.';return;}
- writable().expenses.push({name,amount,category});f.reset();$('expenseError').hidden=true;actualChange();live('اتضاف مصروف '+name);});
+ writable().expenses.push({name,amount,category});
+ const qEl=f.elements.qty,uEl=f.elements.unit;
+ const qty=qEl?Number(String(qEl.value||'').replace(',','.')):0;
+ const unit=uEl?String(uEl.value||'').trim():'';
+ let note='اتضاف مصروف '+name;
+ if(isFinite(qty)&&qty>0){
+  const si=stockIndexByName(name);
+  if(si>=0){const st=data.stock[si];
+   const add=unit&&unit!==st.unit?toStockUnit(qty,unit,st.unit):qty;
+   if(add!=null&&add>0){addStockIn(st.name,add,date,'exp:'+date+'|'+nm(name)+'|'+add);note='اتضاف مصروف '+name+' ودخل الجرد '+stockNumber(add,st.unit);}
+   else note='اتضاف مصروف '+name+'، بس الوحدة مش مفهومة فالجرد ماتغيرش.';
+  }else note='اتضاف مصروف '+name+'. مفيش خامة بالاسم ده في الجرد، فماتغيرش.';
+ }
+ f.reset();$('expenseError').hidden=true;actualChange();live(note);});
 function renderExpenses(){
  const rows=$('expenseRows');rows.replaceChildren();let tags=new Set(data.expenseCategories);for(const d of Object.values(store.days))for(const r of d.expenses)if(r.category)tags.add(r.category);$('categories').replaceChildren(...[...tags].map(t=>{const o=el('option');o.value=t;return o;}));
  if(!day().expenses.length){rows.append(el('p','empty','لسه مفيش مصاريف مسجلة.'));return;}
@@ -881,6 +911,148 @@ $('save').addEventListener('click',async()=>{
  status();syncState();
 });
 renderMenu();renderExpenses();renderStock();renderSummaries();
+// ---------- الجرد: عدد حقيقي، خصم بالريسبي، ودخل تلقائي من المشتريات ----------
+function stockIndexByName(name){const k=nm(name);if(!k)return -1;return data.stock.findIndex(s=>s&&typeof s.name==='string'&&nm(s.name)===k);}
+function seedCounts(){
+ const j=menuUpdates()||{},open=j.stockOpening;
+ if(!open||typeof open!=='object')return;
+ const from=String(j.stockOpeningFrom||'2026-12-01');
+ const have=stockCounts();let added=0;
+ for(const s of data.stock){
+  if(!s||typeof s.name!=='string'||have[nm(s.name)])continue;
+  const v=open[s.name];
+  if(typeof v==='number'&&isFinite(v)&&v>=0&&setCount(s.name,v,from))added++;
+ }
+ if(added)live('اتظبط جرد '+number(added)+' خامة من آخر جرد.');
+}
+function consumptionByDay(){
+ const perDay=new Map(),problems=new Map();
+ for(const dt of Object.keys(store.days)){
+  const dd=store.days[dt];if(!dd)continue;
+  for(const row of (dd.sales||[])){
+   const item=data.menu[row.id];if(!item)continue;
+   if(!item.recipe||!item.recipe.length){problems.set(item.name+'|',item.name+': مفيش ريسبي، فمش بيتخصم من الجرد.');continue;}
+   for(const ing of item.recipe){
+    let q=ing.q;
+    if(Array.isArray(q))q=q[item.variants?item.variants.indexOf(row.variant):0];
+    if(typeof q!=='number'||!isFinite(q)){problems.set(item.name+'|'+ing.ing,item.name+' · '+ing.ing+': '+(ing.why||'المقاس مش محدد')+(ing.raw?' ('+ing.raw+')':'')+'.');continue;}
+    let m=perDay.get(dt);if(!m){m=new Map();perDay.set(dt,m);}
+    m.set(ing.i,(m.get(ing.i)||0)+q*(row.qty||0));
+   }
+  }
+ }
+ return {perDay,problems};
+}
+function usedSince(perDay,idx,from){
+ let s=0;
+ for(const [dt,m] of perDay){if(from&&dt<from)continue;const v=m.get(idx);if(v)s+=v;}
+ return s;
+}
+function stockState(i,perDay){
+ const s=data.stock[i],c=countOf(s.name),from=c.from||'';
+ const used=usedSince(perDay,i,from),inn=inSince(s.name,from);
+ const remain=c.q===null?null:Math.round((c.q+inn-used)*1000)/1000;
+ return {s:s,c:c,used:used,inn:inn,remain:remain};
+}
+function renderStock(){
+ const {perDay,problems}=consumptionByDay();
+ let counted=0,needs=0,under=0;
+ const low=[],states=[];
+ data.stock.forEach((s,i)=>{
+  if(!s||typeof s.name!=='string')return;
+  const st=stockState(i,perDay);states.push({i:i,st:st});
+  if(st.c.q===null)needs++;else counted++;
+  const mn=minFor(s.name);
+  if(st.remain!==null&&mn!==null&&st.remain<mn){under++;low.push({s:s,left:st.remain,mn:mn});}
+ });
+ $('stockTouched').textContent=number(counted);
+ $('stockNeeds').textContent=number(needs);
+ const needsBtn=$('stockNeedsBtn');if(needsBtn)needsBtn.hidden=!problems.size;
+ const issues=$('stockIssues');if(issues)issues.hidden=!problems.size;
+ const issueList=$('issueRows');if(issueList)issueList.replaceChildren(...[...problems.values()].map(t=>el('li','',t)));
+ const card=$('lowStock'),badge=$('stockBadge');
+ if(low.length){
+  $('lowStockRows').replaceChildren(...low.map(o=>{const li=el('li','');li.append(el('strong','',o.s.name),el('small','','المتبقي '+stockNumber(o.left,o.s.unit)+' · الحد الأدنى '+stockNumber(o.mn,o.s.unit)));return li;}));
+  card.hidden=false;badge.textContent=number(low.length);badge.hidden=false;
+ }else{card.hidden=true;$('lowStockRows').replaceChildren();badge.hidden=true;}
+ const note=$('stockNote');
+ if(note){note.hidden=!under;note.textContent=under?('في '+number(under)+' خامة تحت الحد الأدنى اللي انت محدده.'):'';}
+ const term=norm($('stockSearch').value);
+ const rows=$('stockRows');rows.replaceChildren();
+ for(const o of states){
+  const s=o.st.s;
+  if(term&&!norm(s.name).includes(term))continue;
+  const row=el('div','row'),l=el('div','labeltext');
+  l.append(el('strong','',s.name));
+  const bits=[];
+  bits.push(o.st.c.q===null?'محتاج كمية':('آخر عدد '+stockNumber(o.st.c.q,s.unit)+(o.st.c.from?' · '+o.st.c.from:'')));
+  if(o.st.inn)bits.push('دخل '+stockNumber(o.st.inn,s.unit));
+  if(o.st.used)bits.push('اتخصم '+stockNumber(o.st.used,s.unit));
+  l.append(el('small','',bits.join(' · ')));
+  const mk=marketFor(s.name);
+  if(mk)l.append(el('small','',['سعر سوق تقديري '+number(mk.price)+' ج/'+mk.unit,mk.source,mk.date?'('+mk.date+')':''].filter(Boolean).join(' · ')+' — مش سعر شراء'));
+  const mn=minFor(s.name);
+  const minBtn=el('button','minbtn',mn===null?'حدّد جرد وحد أدنى':'الجرد والحد الأدنى');
+  minBtn.type='button';minBtn.addEventListener('click',()=>editStock(o.i));
+  l.append(minBtn);
+  const end=el('div','controls');
+  end.append(el('bdi','value raw'+(o.st.remain!==null&&o.st.remain<0?' negative':''),o.st.remain===null?'—':stockNumber(o.st.remain,s.unit)));
+  row.append(l,end);
+  rows.append(row);
+ }
+ if(!rows.children.length)rows.append(el('p','empty','مفيش بند جرد بالاسم ده.'));
+}
+function editStock(i){
+ const s=data.stock[i],c=countOf(s.name),min=minFor(s.name);
+ const body=modal('الجرد · '+s.name,'stock');
+ body.append(el('p','intro','اكتب العدد اللي انت عدّيته. من اللحظة دي شوت بيخصم المبيعات الجديدة من الرقم ده لوحده، وبيزود اللي بتشتريه.'));
+ const w1=el('label','fieldgroup','الجرد الحالي ('+s.unit+')');
+ const i1=el('input','field amount');i1.type='text';i1.inputMode='decimal';i1.value=c.q===null?'':String(c.q);
+ w1.append(i1);
+ const w2=el('label','fieldgroup','الحد الأدنى ('+s.unit+') — اختياري');
+ const i2=el('input','field amount');i2.type='text';i2.inputMode='decimal';i2.value=min===null?'':String(min);
+ w2.append(i2);
+ const err=el('p','formerror');err.hidden=true;
+ body.append(w1,w2,err,button('primary','احفظ',()=>{
+  const raw=String(i1.value||'').replace(',','.').trim();
+  const q=raw===''?null:Number(raw);
+  if(q!==null&&(!isFinite(q)||q<0)){err.hidden=false;err.textContent='اكتب رقم صفر أو أكبر، أو سيب الخانة فاضية.';return;}
+  if(q!==null)setCount(s.name,Math.round(q*1000)/1000,today);
+  const rawMin=String(i2.value||'').replace(',','.').trim();
+  if(rawMin==='')clearMin(s.name);
+  else{const m=Number(rawMin);if(isFinite(m)&&m>=0)setMin(s.name,Math.round(m*1000)/1000);}
+  $('dialog').close();renderStock();
+ }));
+}
+function stockInDialog(){
+ const body=modal('خامة دخلت المخزن','stockin');
+ body.append(el('p','intro','بضاعة وصلت من غير ما تتدفع من الدرج (توريد). اكتب الخامة والكمية، والجرد بيزيد لوحده.'));
+ const w1=el('label','fieldgroup','الخامة');
+ const i1=el('input','field');i1.type='text';i1.setAttribute('list','stockNames');i1.placeholder='اكتب اسم الخامة';
+ const dl=el('datalist');dl.id='stockNames';
+ for(const s of data.stock)if(s&&s.name){const o=el('option');o.value=s.name;dl.append(o);}
+ w1.append(i1,dl);
+ const w2=el('label','fieldgroup','الكمية');
+ const i2=el('input','field amount');i2.type='text';i2.inputMode='decimal';i2.placeholder='0';
+ w2.append(i2);
+ const w3=el('label','fieldgroup','الوحدة');
+ const i3=el('input','field');i3.type='text';i3.placeholder='جم / كيلو / قطعة';
+ w3.append(i3);
+ const err=el('p','formerror');err.hidden=true;
+ body.append(w1,w2,w3,err,button('primary','سجّل الدخول للمخزن',()=>{
+  const name=String(i1.value||'').trim(),q=Number(String(i2.value||'').replace(',','.')),unit=String(i3.value||'').trim();
+  const si=stockIndexByName(name);
+  if(si<0){err.hidden=false;err.textContent='مفيش خامة بالاسم ده في الجرد. اكتب نفس اسمها زي ما هو.';return;}
+  if(!isFinite(q)||q<=0){err.hidden=false;err.textContent='اكتب كمية أكبر من صفر.';return;}
+  const st=data.stock[si];
+  const add=unit&&unit!==st.unit?toStockUnit(q,unit,st.unit):q;
+  if(add==null||add<=0){err.hidden=false;err.textContent='الوحدة مش مفهومة. اكتب نفس وحدة الجرد ('+st.unit+').';return;}
+  addStockIn(st.name,add,today,'manual:'+Date.now());
+  $('dialog').close();renderStock();live('دخل المخزن '+stockNumber(add,st.unit)+' '+st.name);
+ }));
+}
+$('stockInBtn').addEventListener('click',stockInDialog);
+seedCounts();
 applyMenuExtras();
 importHistory();
 }
