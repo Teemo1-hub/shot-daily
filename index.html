@@ -463,7 +463,16 @@ async function applySheetPurchases(data){
    if(!p)p=parseQtyText(row[4])||parseQtyText(row[2]);
    if(!p)continue;
    let best=-1,bl=0;
+   const aliases=(menuUpdates()||{}).purchaseAliases||[];
+   for(const al of aliases){if(!al)continue;
+    const has=(al.item||[]).map(nm).filter(Boolean), st=(al.stock||[]).map(nm).filter(Boolean);
+    if(!has.length||!st.length)continue;
+    if(!has.every(t=>n.includes(t)))continue;
+    const ai=data.stock.findIndex(x=>x&&typeof x.name==='string'&&st.every(t=>nm(x.name).includes(t)));
+    if(ai>=0){best=ai;break;}}
+   if(best<0){
    data.stock.forEach((s,i)=>{if(!s||typeof s.name!=='string')return;const t=nm(s.name);if(t&&n.includes(t)&&t.length>bl){best=i;bl=t.length;}});
+   }
    if(best<0){const f=fuzzyStockIndex(data,item);if(f.cands>1)continue;if(f.idx<0)continue;best=f.idx;}
    const guards=(menuUpdates()||{}).purchaseGuards||[];
    let blocked=false;
