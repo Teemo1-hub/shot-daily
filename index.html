@@ -421,7 +421,10 @@ async function applySheetPurchases(data){
   const cfg=syncCfg();if(!cfg)return;
   const j0=menuUpdates()||{};const url=j0.materialsUrl;if(!url)return;
   const from=String(j0.purchasesFrom||'2026-12-01');
-  const r=await fetch(url+'?token='+encodeURIComponent(cfg.token),{cache:'no-store'});
+  const ctl=typeof AbortController!=='undefined'?new AbortController():null;
+  const tm=ctl?setTimeout(()=>ctl.abort(),6000):null;
+  let r;
+  try{r=await fetch(url+'?token='+encodeURIComponent(cfg.token),{cache:'no-store',signal:ctl?ctl.signal:undefined});}finally{if(tm)clearTimeout(tm);}
   if(!r.ok)return;
   const j=await r.json();if(!j||!j.ok||!Array.isArray(j.rows))return;
   const SKIP=['سلف','زينه','مناديل','منديل','شاليمو','معالق','اكياس','فانيليا'];
@@ -617,7 +620,7 @@ async function boot(){
  if(!validSetup(payload))return;
  try{await Promise.race([refreshMenuUpdates(),new Promise(r=>setTimeout(r,2000))]);}catch(e){}
   const data=applyUnitRules(applyStockFixes(applyMenuUpdates(payload.data)));
- try{await Promise.race([applySheetPurchases(data),new Promise(r=>setTimeout(r,5000))]);}catch(e){}
+ try{await applySheetPurchases(data);}catch(e){}
  start(data);
 }
 boot();
