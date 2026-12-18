@@ -419,7 +419,9 @@ function toStockUnit(q,u,su){
 async function applySheetPurchases(data){
  try{
   const cfg=syncCfg();if(!cfg)return;
-  const j0=menuUpdates()||{};const url=j0.materialsUrl;if(!url)return;
+  let j0=menuUpdates()||{};let url=j0.materialsUrl;
+  if(!url){try{await refreshMenuUpdates();}catch(e){}j0=menuUpdates()||{};url=j0.materialsUrl;}
+  if(!url)return;
   const from=String(j0.purchasesFrom||'2026-12-01');
   const ctl=typeof AbortController!=='undefined'?new AbortController():null;
   const tm=ctl?setTimeout(()=>ctl.abort(),6000):null;
