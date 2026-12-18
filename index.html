@@ -416,6 +416,28 @@ function toStockUnit(q,u,su){
  if(A==='عدد'&&['حبه','قطعه','علبه','فتله','كيس','سكوب'].includes(B))return q;
  return null;
 }
+function levDist(a,b){
+ const m=a.length,n=b.length;if(!m)return n;if(!n)return m;
+ let prev=new Array(n+1),cur=new Array(n+1);
+ for(let j=0;j<=n;j++)prev[j]=j;
+ for(let i=1;i<=m;i++){cur[0]=i;
+  for(let j=1;j<=n;j++){const cost=a[i-1]===b[j-1]?0:1;cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+cost);}
+  const t=prev;prev=cur;cur=t;}
+ return prev[n];
+}
+function fuzzyStockIndex(data,name){
+ const nt=nm(name).split(/\s+/).filter(Boolean);
+ if(!nt.length)return {idx:-1,cands:0};
+ const cands=[];
+ data.stock.forEach((s,i)=>{
+  if(!s||typeof s.name!=='string')return;
+  const st=nm(s.name).split(/\s+/).filter(Boolean);
+  if(!st.length)return;
+  const allIn=nt.every(a=>st.some(b=>a===b||levDist(a,b)<=(a.length<=4?1:2)));
+  if(allIn)cands.push(i);
+ });
+ return {idx:cands.length===1?cands[0]:-1,cands:cands.length};
+}
 async function applySheetPurchases(data){
  try{
   const cfg=syncCfg();if(!cfg)return;
@@ -434,10 +456,15 @@ async function applySheetPurchases(data){
    const date=String(row[0]||'');if(!date||date<from)continue;
    const item=String(row[1]||'');const n=nm(item);
    if(!n||SKIP.some(k=>n.includes(k)))continue;
-   const p=parseQtyText(row[4])||parseQtyText(row[2]);if(!p)continue;
+   const note=String(row[5]||'');
+   let p=null;
+   const nmatch=note.match(/الكمية\s*([0-9]+(?:\.[0-9]+)?)\s*(جم|جرام|مل|لتر|كيلو|قطعة|قطعه|حبة|حبه|فتلة|فتله|علبة|علبه)/);
+   if(nmatch)p={q:Number(nmatch[1]),u:nmatch[2]};
+   if(!p)p=parseQtyText(row[4])||parseQtyText(row[2]);
+   if(!p)continue;
    let best=-1,bl=0;
    data.stock.forEach((s,i)=>{if(!s||typeof s.name!=='string')return;const t=nm(s.name);if(t&&n.includes(t)&&t.length>bl){best=i;bl=t.length;}});
-   if(best<0)continue;
+   if(best<0){const f=fuzzyStockIndex(data,item);if(f.cands>1)continue;if(f.idx<0)continue;best=f.idx;}
    const st=data.stock[best];const add=toStockUnit(p.q,p.u,st.unit);
    if(add==null||st.val==null)continue;
    st.val=Math.round((st.val+add)*1000)/1000;
