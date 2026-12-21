@@ -457,6 +457,37 @@ function applyUnitRules(data){
  }catch(e){}
  return data;
 }
+function applyToppingDensity(data){
+ try{
+  const cfg=(menuUpdates()||{}).toppingDensity;
+  const per=Number(cfg&&cfg.gramsPerLitre),rules=cfg&&cfg.mappings;
+  if(!(per>0)||!Array.isArray(rules)||!data||!Array.isArray(data.menu)||!Array.isArray(data.stock))return data;
+  const toks=v=>(Array.isArray(v)?v:[v]).map(x=>nm(x)).filter(Boolean);
+  for(const rule of rules){
+   if(!rule)continue;
+   const ing=toks(rule.ing),stk=toks(rule.stock);
+   if(!ing.length||!stk.length)continue;
+   const si=data.stock.findIndex(x=>{
+    if(!x||typeof x.name!=='string'||!stk.every(t=>nm(x.name).includes(t)))return false;
+    const u=nm(x.unit);return u==='لتر'||u==='l';
+   });
+   if(si<0)continue;
+   for(const m of data.menu){
+    if(!m||!Array.isArray(m.recipe))continue;
+    for(const r of m.recipe){
+     if(!r||typeof r.ing!=='string'||!ing.every(t=>nm(r.ing).includes(t)))continue;
+     const raw=nm(r.raw||'').trim(),unit=raw.split(/\s+/).pop();
+     if(!['g','جم','جرام','جرامات'].includes(unit))continue;
+     if(typeof r.q==='number'&&isFinite(r.q)&&r.q>=0)r.q=r.q/per;
+     else if(Array.isArray(r.q)&&r.q.every(q=>typeof q==='number'&&isFinite(q)&&q>=0))r.q=r.q.map(q=>q/per);
+     else continue;
+     r.i=si;delete r.why;
+    }
+   }
+  }
+ }catch(e){}
+ return data;
+}
 function applyStockFixes(data){
  try{
   const j=menuUpdates()||{};
@@ -1342,7 +1373,7 @@ importHistory();
 async function boot(){
  if(!validSetup(payload))return;
  try{await Promise.race([refreshMenuUpdates(),new Promise(r=>setTimeout(r,2000))]);}catch(e){}
-  const data=applyUnitRules(applyStockFixes(applyMenuUpdates(payload.data)));
+  const data=applyToppingDensity(applyUnitRules(applyStockFixes(applyMenuUpdates(payload.data))));
  try{await applySheetPurchases(data);}catch(e){}
  start(data);
 }
