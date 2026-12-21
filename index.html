@@ -253,8 +253,7 @@ License-Reference: /usr/share/common-licenses/GPL-3
 'use strict';
 const $=id=>document.getElementById(id), setupKey='shot-daily:setup:v1';
 const syncKey='shot-daily:sync:v1';
-const SYNC_DEFAULT={url:'https://script.google.com/macros/s/AKfycbyFLJ-_F7kLyelRekgV31AXihFvqpKZ5XWt6RGs4tGJW8IzhXGvhkS02Oih6JsXyyqFlg/exec',token:'SKeTdJ8FHYJK04P4k2nNKWd4WE4I1EAs'};
-function syncCfg(){return SYNC_DEFAULT;}
+function syncCfg(){try{const c=JSON.parse(localStorage.getItem(syncKey)||'null');return c&&c.url&&c.token?c:null;}catch{return null;}}
 function syncSave(text){
  const raw=String(text||'').trim();if(!raw){try{localStorage.removeItem(syncKey);}catch{}return true;}
  const parts=raw.split(/[\s|]+/).filter(Boolean);
